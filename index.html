@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EasyCite — Instant Website Citations</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --blue: #2563eb;
+            --light-blue: #e8f0ff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 720px;
+            background: var(--card);
+            border-radius: 18px;
+            padding: 2.5rem 2rem 2rem;
+            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.08);
+            border: 1px solid var(--border);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2rem;
+            color: var(--blue);
+        }
+
+        header p {
+            margin-top: 0.5rem;
+            color: var(--muted);
+        }
+
+        .field {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.4rem;
+            font-size: 0.9rem;
+        }
+
+        input, select, textarea, button {
+            width: 100%;
+            padding: 0.75rem 0.85rem;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            font-size: 1rem;
+            font-family: inherit;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        button {
+            background: var(--blue);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.05s ease, box-shadow 0.05s ease, background 0.2s ease;
+            box-shadow: 0 6px 14px rgba(37, 99, 235, 0.25);
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:active {
+            transform: translateY(1px);
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        textarea {
+            resize: none;
+            min-height: 120px;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 0.5rem;
+        }
+
+        .secondary {
+            background: var(--light-blue);
+            color: var(--blue);
+            box-shadow: none;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        @media (max-width: 520px) {
+            .row, .actions {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <header>
+        <h1>EasyCite</h1>
+        <p>Paste a link. Pick a style. Get a perfect citation.</p>
+    </header>
+
+    <div class="field">
+        <label for="urlInput">Website URL</label>
+        <input id="urlInput" type="url" placeholder="https://example.com/article" />
+    </div>
+
+    <div class="row">
+        <div class="field">
+            <label for="styleSelect">Citation Style</label>
+            <select id="styleSelect">
+                <option value="apa">APA (7th)</option>
+                <option value="mla">MLA (9th)</option>
+                <option value="chicago">Chicago</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>&nbsp;</label>
+            <button onclick="generateCitation()">Generate Citation</button>
+        </div>
+    </div>
+
+    <div class="field">
+        <label for="output">Your Citation</label>
+        <textarea id="output" placeholder="Your formatted citation will appear here..."></textarea>
+    </div>
+
+    <div class="actions">
+        <button class="secondary" onclick="copyCitation()">Copy to Clipboard</button>
+        <button class="secondary" onclick="clearAll()">Clear</button>
+    </div>
+
+    <footer>
+        © <span id="year"></span> EasyCite · Simple academic citations
+    </footer>
+</div>
+
+<script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    async function fetchMetadata(url) {
+        try {
+            const response = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+            const html = await response.text();
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+
+            const title = doc.querySelector('title')?.innerText || 'Untitled Page';
+            const author = doc.querySelector('meta[name="author"]')?.content || 'Unknown Author';
+            const date = doc.querySelector('meta[property="article:published_time"]')?.content || '';
+
+            return { title, author, date };
+        } catch (error) {
+            return { title: 'Untitled Page', author: 'Unknown Author', date: '' };
+        }
+    }
+
+    async function generateCitation() {
+        const url = document.getElementById('urlInput').value.trim();
+        const style = document.getElementById('styleSelect').value;
+        const output = document.getElementById('output');
+
+        if (!url) {
+            output.value = 'Please enter a valid website URL.';
+            return;
+        }
+
+        output.value = 'Fetching page information…';
+
+        const meta = await fetchMetadata(url);
+        const year = meta.date ? new Date(meta.date).getFullYear() : new Date().getFullYear();
+        const accessed = new Date().toLocaleDateString();
+
+        let citation = '';
+
+        if (style === 'apa') {
+            citation = `${meta.author}. (${year}). ${meta.title}. ${url}`;
+        } else if (style === 'mla') {
+            citation = `"${meta.title}." ${meta.author}, ${url}. Accessed ${accessed}.`;
+        } else if (style === 'chicago') {
+            citation = `${meta.author}. "${meta.title}." ${url}. Accessed ${accessed}.`;
+        }
+
+        output.value = citation;
+    }
+
+    function copyCitation() {
+        const output = document.getElementById('output');
+        output.select();
+        document.execCommand('copy');
+    }
+
+    function clearAll() {
+        document.getElementById('urlInput').value = '';
+        document.getElementById('output').value = '';
+    }
+</script>
+</body>
+</html>
